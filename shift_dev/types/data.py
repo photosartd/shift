@@ -80,6 +80,9 @@ class Keys:
     segmentation_masks = "segmentation_masks"
     depth_maps = "depth_maps"
     optical_flows = "optical_flows"
+    optical_flows_back = "optical_flows_back"
+    covis_masks = "covis_masks"
+    covis_masks_back = "covis_masks_back"
 
     # Image Classification
     categories = "categories"

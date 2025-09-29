@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy.spatial.transform import Rotation as R
 
-from .base import _BaseRender
+from shift_dev.vis.base import _BaseRender
 
 
 class SensorPoseRender(_BaseRender):
@@ -83,7 +83,7 @@ class SensorPoseRender(_BaseRender):
             )
 
     def render_sequence(
-        self, vidoe_name, use_degrees=False, every_n_frame=10, cmap="rainbow_r", **kwarg
+        self, vidoe_name, use_degrees=True, every_n_frame=10, cmap="rainbow_r", **kwarg
     ):
         frames = self.read_scalabel(vidoe_name)
         for i, frame in enumerate(frames):
@@ -107,7 +107,9 @@ class SensorPoseRender(_BaseRender):
         self._get_ax().auto_scale_xyz(
             range_xy, range_xy, (0, np.max(scale_xy) * self.z_ratio)
         )
-        plt.show()
+        #plt.show()
+        # save instead of showing
+        plt.savefig(f"{vidoe_name}_sensor_poses.png")
 
 
 def main():
@@ -123,10 +125,16 @@ def main():
         action="store_true",
         help="If set, use degrees as the angle unit in the extrinsic, otherwise radius",
     )
+    parser.add_argument(
+        "--every_n_frame",
+        type=int,
+        default=10,
+        help="Visualize every n-th frame to avoid cluttering.",
+    )
     args = parser.parse_args()
 
     render = SensorPoseRender(args.label_path)
-    render.render_sequence(args.seq_id, use_degrees=args.degrees)
+    render.render_sequence(args.seq_id, use_degrees=True, every_n_frame=args.every_n_frame)
 
 
 if __name__ == "__main__":

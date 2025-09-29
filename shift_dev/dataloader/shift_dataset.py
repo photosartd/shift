@@ -188,6 +188,9 @@ class SHIFTDataset(Dataset):
         Keys.segmentation_masks,
         Keys.depth_maps,
         Keys.optical_flows,
+        Keys.optical_flows_back,
+        Keys.covis_masks,
+        Keys.covis_masks_back
     ]
 
     VIEWS = [
@@ -231,6 +234,15 @@ class SHIFTDataset(Dataset):
         ],
         "flow": [
             Keys.optical_flows,
+        ],
+        "flow_bkw": [
+            Keys.optical_flows_back
+        ],
+        "flow_cov": [
+            Keys.covis_masks,
+        ],
+        "flow_cov_bkw": [
+            Keys.covis_masks_back,
         ],
         "lidar": [
             Keys.points3d,
@@ -364,8 +376,10 @@ class SHIFTDataset(Dataset):
             return self._load_semseg(filepath)
         if data_group == "depth":
             return self._load_depth(filepath)
-        if data_group == "flow":
+        if data_group == "flow" or data_group == "flow_bkw":
             return self._load_flow(filepath)
+        if data_group == "flow_cov" or data_group == "flow_cov_bkw":
+            return self._load_covisibility(filepath)
         raise ValueError(f"Invalid data group '{data_group}'")
 
     def _load_semseg(self, filepath: str) -> Tensor:
@@ -394,11 +408,26 @@ class SHIFTDataset(Dataset):
 
     def _load_flow(self, filepath: str) -> Tensor:
         """Load optical flow data."""
-        im_bytes = self.backend.get(filepath)
+        try:
+            im_bytes = self.backend.get(filepath)
+        except ValueError:
+            to_replace_path = "_flow_bkw_" if "_flow_bkw_" in filepath else "_flow_"
+            filepath = filepath.replace(to_replace_path, "_img_") # hack to get it working
+            im_bytes = self.backend.get(filepath)
         flow = np.load(BytesIO(im_bytes))
         return (
             torch.as_tensor(flow["flow"], dtype=torch.float32)
             .permute(2, 0, 1)
+            .unsqueeze(0)
+        )
+
+    def _load_covisibility(self, filepath: str) -> Tensor:
+        to_replace_path = "_flow_cov_bkw_" if "_flow_cov_bkw_" in filepath else "_flow_cov_"
+        filepath = filepath.replace(to_replace_path, "_img_") # hack to get it working
+        im_bytes = self.backend.get(filepath)
+        mask = np.load(BytesIO(im_bytes))["mask"]
+        return (
+            torch.as_tensor(mask, dtype=torch.bool)
             .unsqueeze(0)
         )
 
@@ -461,6 +490,18 @@ class SHIFTDataset(Dataset):
                 if Keys.optical_flows in self.keys_to_load:
                     data_dict_view[Keys.optical_flows] = self._load(
                         view, "flow", "npz", video_name, frame_name
+                    )
+                if Keys.optical_flows_back in self.keys_to_load:
+                    data_dict_view[Keys.optical_flows_back] = self._load(
+                        view, "flow_bkw", "npz", video_name, frame_name
+                    )
+                if Keys.covis_masks in self.keys_to_load:
+                    data_dict_view[Keys.covis_masks] = self._load(
+                        view, "flow_cov", "npz", video_name, frame_name
+                    )
+                if Keys.covis_masks_back in self.keys_to_load:
+                    data_dict_view[Keys.covis_masks_back] = self._load(
+                        view, "flow_cov_bkw", "npz", video_name, frame_name
                     )
             
             data_dict[view] = data_dict_view

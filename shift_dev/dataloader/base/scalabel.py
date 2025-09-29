@@ -5,6 +5,7 @@ import os
 from collections import defaultdict
 from collections.abc import Callable, Sequence
 from typing import Dict, Union
+from scipy.spatial.transform import Rotation
 
 import numpy as np
 import torch
@@ -19,7 +20,7 @@ from scalabel.label.typing import (
 )
 from scalabel.label.utils import (
     check_crowd, check_ignored, get_leaf_categories,
-    get_matrix_from_extrinsics, get_matrix_from_intrinsics
+    get_matrix_from_intrinsics
 )
 from torch import Tensor
 from torch.utils.data import Dataset
@@ -34,6 +35,16 @@ from .cache import CacheMappingMixin, DatasetFromList
 logger = setup_logger()
 
 
+def get_matrix_from_extrinsics(extrinsics: Extrinsics, degrees=False) -> np.ndarray:
+    """Convert Extrinsics class object to rotation matrix."""
+    rot_mat = Rotation.from_euler("xyz", extrinsics.rotation, degrees=degrees).as_matrix()
+    translation = np.array(extrinsics.location, dtype=np.float64)
+    extrinsics_mat = np.identity(4)
+    extrinsics_mat[:3, :3] = rot_mat
+    extrinsics_mat[:3, -1] = translation
+    return extrinsics_mat
+
+
 def load_intrinsics(intrinsics: Intrinsics) -> Tensor:
     """Transform intrinsic camera matrix according to augmentations."""
     intrinsic_matrix = torch.from_numpy(get_matrix_from_intrinsics(intrinsics)).to(
@@ -42,9 +53,9 @@ def load_intrinsics(intrinsics: Intrinsics) -> Tensor:
     return intrinsic_matrix
 
 
-def load_extrinsics(extrinsics: Extrinsics) -> Tensor:
+def load_extrinsics(extrinsics: Extrinsics, degrees=True) -> Tensor:
     """Transform extrinsics from Scalabel to Vis4D."""
-    extrinsics_matrix = torch.from_numpy(get_matrix_from_extrinsics(extrinsics)).to(
+    extrinsics_matrix = torch.from_numpy(get_matrix_from_extrinsics(extrinsics, degrees)).to(
         torch.float32
     )
     return extrinsics_matrix
